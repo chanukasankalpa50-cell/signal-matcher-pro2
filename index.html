@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <title>Signal Matcher - Pro</title>
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>📡</text></svg>">
+
+    <style>
+        body { background: #050505; color: #00ffcc; font-family: 'Segoe UI', sans-serif; text-align: center; margin: 0; padding: 0; overflow: hidden; }
+        
+        /* Screens Styling */
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 1000; display: flex; justify-content: center; align-items: center;
+        }
+        .box {
+            background: #111; padding: 30px; border: 2px solid #00ffcc; border-radius: 15px;
+            max-width: 400px; width: 85%; box-shadow: 0 0 30px rgba(0, 255, 204, 0.2);
+        }
+        
+        input[type=text] {
+            width: 85%; padding: 12px; margin: 20px 0; background: #000; border: 1px solid #00ffcc;
+            color: #fff; text-align: center; border-radius: 5px; font-size: 18px; outline: none;
+        }
+
+        .btn { 
+            padding: 12px 35px; font-size: 18px; background: #00ffcc; 
+            color: #000; border: none; font-weight: bold; border-radius: 5px; cursor: pointer;
+        }
+
+        /* Game Elements */
+        #game-interface { display: none; padding: 10px; }
+        .score-board { font-size: 20px; font-weight: bold; margin-bottom: 10px; }
+        canvas { background: #000; border: 2px solid #00ffcc; border-radius: 8px; width: 100%; max-width: 600px; margin: 0 auto; display: block; }
+        
+        .controls { max-width: 500px; margin: 15px auto; padding: 15px; background: #111; border-radius: 12px; border: 1px solid #333; }
+        .slider-group { margin-bottom: 20px; }
+        input[type=range] { -webkit-appearance: none; width: 90%; height: 8px; background: #222; border-radius: 5px; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 25px; height: 25px; background: #00ffcc; border-radius: 50%; cursor: pointer; }
+
+        .hidden { display: none; }
+        .highlight { color: #ffcc00; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="step-1" class="overlay">
+        <div class="box">
+            <h2 style="color:#00ffcc; letter-spacing: 2px;">SIGNAL MATCHER</h2>
+            <p>සාදරයෙන් පිළිගන්නවා!</p>
+            <input type="text" id="playerName" placeholder="ඔයාගේ නම මෙතන ලියන්න..." maxlength="15">
+            <br>
+            <button class="btn" onclick="goToStep2()">NEXT</button>
+        </div>
+    </div>
+
+    <div id="step-2" class="overlay hidden">
+        <div class="box">
+            <h2 style="color:#ffcc00;">RULES & REWARD</h2>
+            <div style="text-align: left; font-size: 15px; line-height: 1.6; color: #ccc;">
+                * Sliders පාවිච්චි කර <span class="highlight">Frequency & Amplitude</span> වෙනස් කරන්න.<br>
+                * රතු ඉරට කොළ ඉර <span class="highlight">Match</span> කරන්න.<br>
+                * තත්පර 30 කින් Matches <span class="highlight">10ක්</span> ගන්න.<br><br>
+                <center><b>🎁 GIFT:</b><br>ඔයා ලකුණු 10ක් ගත්තොත් මගෙන් <span class="highlight">Coffee</span> එකක්! ☕</center>
+            </div>
+            <br>
+            <button class="btn" onclick="goToStep3()">NEXT</button>
+        </div>
+    </div>
+
+    <div id="step-3" class="overlay hidden">
+        <div class="box">
+            <h1 style="font-size: 40px;">ARE YOU READY?</h1>
+            <p id="ready-msg"></p>
+            <button class="btn" style="background:#fff" onclick="startGame()">START TRANSMISSION</button>
+        </div>
+    </div>
+
+    <div id="game-interface">
+        <div class="score-board">
+            PLAYER: <span id="user-name" style="color:#ffcc00"></span> | SCORE: <span id="score">0</span><br>
+            TIME: <span id="timer" style="color:red">30</span>s
+        </div>
+        <canvas id="signalCanvas"></canvas>
+        <div class="controls">
+            <div class="slider-group">
+                <span style="font-size:12px; color:#888;">FREQUENCY</span><br>
+                <input type="range" id="freqRange" min="0.01" max="0.2" step="0.005" value="0.05">
+            </div>
+            <div class="slider-group">
+                <span style="font-size:12px; color:#888;">AMPLITUDE</span><br>
+                <input type="range" id="ampRange" min="10" max="100" step="1" value="50">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let pName = "";
+        let targetFreq = 0.1, targetAmp = 70, score = 0, timeLeft = 30, gameActive = false, offset = 0;
+        
+        const canvas = document.getElementById('signalCanvas');
+        const ctx = canvas.getContext('2d');
+        const freqInput = document.getElementById('freqRange');
+        const ampInput = document.getElementById('ampRange');
+
+        canvas.width = 600; canvas.height = 300;
+
+        function goToStep2() {
+            pName = document.getElementById('playerName').value || "Soldier";
+            document.getElementById('step-1').classList.add('hidden');
+            document.getElementById('step-2').classList.remove('hidden');
+        }
+
+        function goToStep3() {
+            document.getElementById('step-2').classList.add('hidden');
+            document.getElementById('step-3').classList.remove('hidden');
+            document.getElementById('ready-msg').innerText = pName + ", ඔයා සූදානම්ද Signal එක අල්ලන්න?";
+        }
+
+        function startGame() {
+            document.getElementById('step-3').classList.add('hidden');
+            document.getElementById('game-interface').style.display = 'block';
+            document.getElementById('user-name').innerText = pName;
+            
+            gameActive = true;
+            let timer = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timer').innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    gameActive = false;
+                    alert("📡 පණිවිඩය විසන්ධි විය!\n\n" + pName + ", ඔයාගේ ලකුණු: " + score + (score >= 10 ? "\nසුභ පැතුම්! ඔයා Coffee එක දිනුවා! ☕" : "\nඅයියෝ! ඔයාට Coffee එක ලැබෙන්නේ නැහැ. 😢"));
+                    location.reload();
+                }
+            }, 1000);
+            animate();
+        }
+
+        function animate() {
+            if(!gameActive) return;
+            ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 600, 300);
+            
+            // Grid
+            ctx.strokeStyle = "#111";
+            for(let i=0; i<600; i+=40) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,300); ctx.stroke(); }
+
+            // Target Wave
+            ctx.strokeStyle = "rgba(255, 50, 50, 0.4)"; ctx.setLineDash([8, 4]); ctx.beginPath();
+            for (let x = 0; x < 600; x++) { ctx.lineTo(x, 150 + Math.sin(x * targetFreq) * targetAmp); }
+            ctx.stroke(); ctx.setLineDash([]);
+
+            // User Wave
+            ctx.strokeStyle = "#00ffcc"; ctx.lineWidth = 4; ctx.beginPath();
+            let uFreq = parseFloat(freqInput.value), uAmp = parseFloat(ampInput.value);
+            for (let x = 0; x < 600; x++) { ctx.lineTo(x, 150 + Math.sin(x * uFreq + offset) * uAmp); }
+            ctx.stroke();
+
+            offset -= 0.15;
+            if (Math.abs(uFreq - targetFreq) < 0.008 && Math.abs(uAmp - targetAmp) < 6) {
+                score++; document.getElementById('score').innerText = score;
+                targetFreq = Math.random() * 0.15 + 0.02; targetAmp = Math.random() * 80 + 15;
+            }
+            requestAnimationFrame(animate);
+        }
+    </script>
+</body>
+</html>
